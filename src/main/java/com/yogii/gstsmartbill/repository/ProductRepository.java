@@ -60,9 +60,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     WHERE p.id = :productId
     AND p.tenant.id = :tenantId
     AND p.active = true
+    
 """)
     Optional<Product> findActiveProductForUpdate(
             @Param("productId") Long productId,
             @Param("tenantId") Long tenantId
     );
+
 }

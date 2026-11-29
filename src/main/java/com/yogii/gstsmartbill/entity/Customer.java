@@ -2,6 +2,8 @@
 package com.yogii.gstsmartbill.entity;
 
 import jakarta.persistence.*;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -67,6 +69,17 @@ public class Customer {
 
     public void setStateCode(String stateCode) {
         this.stateCode = stateCode;
+    }
+
+    @Column(precision = 12, scale = 3)
+    private BigDecimal stockQuantity;
+
+    public BigDecimal getStockQuantity() {
+        return stockQuantity;
+    }
+
+    public void setStockQuantity(BigDecimal stockQuantity) {
+        this.stockQuantity = stockQuantity;
     }
 
     @PrePersist
