@@ -167,4 +167,37 @@ public class Invoice {
     public void setIgstAmount(BigDecimal igstAmount) {
         this.igstAmount = igstAmount;
     }
+
+    public BigDecimal getTotalGst() {
+        return totalGst;
+    }
+
+    public void setTotalGst(BigDecimal totalGst) {
+        this.totalGst = totalGst;
+    }
+
+    public BigDecimal getRoundOff() {
+        return roundOff;
+    }
+
+    public void setRoundOff(BigDecimal roundOff) {
+        this.roundOff = roundOff;
+    }
+
+    public BigDecimal getGrandTotal() {
+        return grandTotal;
+    }
+
+    public void setGrandTotal(BigDecimal grandTotal) {
+        this.grandTotal = grandTotal;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
 }
