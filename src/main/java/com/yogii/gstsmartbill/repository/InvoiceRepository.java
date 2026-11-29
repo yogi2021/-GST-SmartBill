@@ -12,6 +12,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     Optional<Invoice> findByIdAndTenant_Id(Long id, Long tenantId);
 
+    Optional<Invoice> findTopByTenant_IdOrderByIdDesc(Long tenantId);
+
     boolean existsByInvoiceNumberAndTenant_Id(
             String invoiceNumber,
             Long tenantId

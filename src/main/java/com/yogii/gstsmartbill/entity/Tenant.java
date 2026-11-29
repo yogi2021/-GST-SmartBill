@@ -26,6 +26,17 @@ public class Tenant {
 
     private LocalDateTime createdAt;
 
+    @Column(length = 2)
+    private String stateCode;
+
+    public String getStateCode() {
+        return stateCode;
+    }
+
+    public void setStateCode(String stateCode) {
+        this.stateCode = stateCode;
+    }
+
     @PrePersist
     public void onCreate() {
         createdAt = LocalDateTime.now();

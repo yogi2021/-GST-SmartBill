@@ -36,7 +36,18 @@ public class RegisterRequest {
     @Size(min = 8, message = "Password must contain at least 8 characters")
     private String password;
 
-  // getters and setters
+    @NotBlank(message = "Shop state code is required")
+    @Pattern(regexp = "^[0-9]{2}$",
+            message = "State code must contain 2 digits")
+    private String stateCode;
+
+    public String getStateCode() {
+        return stateCode;
+    }
+
+    public void setStateCode(String stateCode) {
+        this.stateCode = stateCode;
+    }
 
     public String getShopName() {
         return shopName;

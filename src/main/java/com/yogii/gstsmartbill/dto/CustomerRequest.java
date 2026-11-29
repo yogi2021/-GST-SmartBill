@@ -44,7 +44,17 @@ public class CustomerRequest {
     )
     private String pincode;
 
-    // Getters and Setters
+    @Pattern(regexp = "^[0-9]{2}$",
+            message = "State code must contain 2 digits")
+    private String stateCode;
+
+    public String getStateCode() {
+        return stateCode;
+    }
+
+    public void setStateCode(String stateCode) {
+        this.stateCode = stateCode;
+    }
 
     public String getCustomerName() {
         return customerName;

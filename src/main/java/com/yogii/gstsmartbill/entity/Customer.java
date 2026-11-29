@@ -58,6 +58,17 @@ public class Customer {
 
     private LocalDateTime updatedAt;
 
+    @Column(length = 2)
+    private String stateCode;
+
+    public String getStateCode() {
+        return stateCode;
+    }
+
+    public void setStateCode(String stateCode) {
+        this.stateCode = stateCode;
+    }
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
