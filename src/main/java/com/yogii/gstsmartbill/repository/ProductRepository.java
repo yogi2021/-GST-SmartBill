@@ -14,6 +14,12 @@ import java.math.BigDecimal;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Optional;
+
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByTenant_Id(Long tenantId);
@@ -47,4 +53,16 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 """)
     List<Product> findLowStockProducts(
             @Param("tenantId") Long tenantId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    SELECT p FROM Product p
+    WHERE p.id = :productId
+    AND p.tenant.id = :tenantId
+    AND p.active = true
+""")
+    Optional<Product> findActiveProductForUpdate(
+            @Param("productId") Long productId,
+            @Param("tenantId") Long tenantId
+    );
 }
