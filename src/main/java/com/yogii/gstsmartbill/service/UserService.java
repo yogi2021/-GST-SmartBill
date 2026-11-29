@@ -62,6 +62,7 @@ public class UserService {
         tenant.setEmail(shopEmail);
         tenant.setGstin(gstin);
         tenant.setPhone(request.getPhone());
+        tenant.setStateCode(request.getStateCode());
 
         Tenant savedTenant = tenantRepository.save(tenant);
 

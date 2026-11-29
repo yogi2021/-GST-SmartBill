@@ -20,10 +20,19 @@ public class CustomerResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    private String stateCode;
+
     public CustomerResponse() {
     }
 
-    // Getters and Setters
+    public String getStateCode() {
+        return stateCode;
+    }
+
+    public void setStateCode(String stateCode) {
+        this.stateCode = stateCode;
+    }
+
 
     public Long getId() {
         return id;

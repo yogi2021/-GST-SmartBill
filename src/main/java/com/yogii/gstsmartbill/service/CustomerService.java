@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class CustomerService {
@@ -44,23 +45,18 @@ public class CustomerService {
 
         validateCustomerType(request.getCustomerType(), gstin);
 
-        // Check duplicate email within the same tenant
         if (email != null &&
                 customerRepository.existsByEmailAndTenant_Id(email, tenantId)) {
-
             throw new DuplicateResourceException(
                     "Customer email already exists");
         }
 
-        // Check duplicate GSTIN within the same tenant
         if (gstin != null &&
                 customerRepository.existsByGstinAndTenant_Id(gstin, tenantId)) {
-
             throw new DuplicateResourceException(
                     "Customer GSTIN already exists");
         }
 
-        // Get logged-in shop
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Tenant not found"));
@@ -76,6 +72,7 @@ public class CustomerService {
         customer.setAddress(normalize(request.getAddress()));
         customer.setCity(normalize(request.getCity()));
         customer.setState(normalize(request.getState()));
+        customer.setStateCode(normalizeStateCode(request.getStateCode()));
         customer.setPincode(normalize(request.getPincode()));
         customer.setActive(true);
 
@@ -138,20 +135,16 @@ public class CustomerService {
 
         validateCustomerType(request.getCustomerType(), gstin);
 
-        // Check duplicate email excluding current customer
         if (email != null &&
                 customerRepository.existsByEmailAndTenant_IdAndIdNot(
                         email, tenantId, id)) {
-
             throw new DuplicateResourceException(
                     "Customer email already exists");
         }
 
-        // Check duplicate GSTIN excluding current customer
         if (gstin != null &&
                 customerRepository.existsByGstinAndTenant_IdAndIdNot(
                         gstin, tenantId, id)) {
-
             throw new DuplicateResourceException(
                     "Customer GSTIN already exists");
         }
@@ -164,6 +157,7 @@ public class CustomerService {
         customer.setAddress(normalize(request.getAddress()));
         customer.setCity(normalize(request.getCity()));
         customer.setState(normalize(request.getState()));
+        customer.setStateCode(normalizeStateCode(request.getStateCode()));
         customer.setPincode(normalize(request.getPincode()));
 
         Customer updatedCustomer = customerRepository.save(customer);
@@ -208,13 +202,11 @@ public class CustomerService {
         }
 
         if (type == CustomerType.B2B && gstin == null) {
-
             throw new IllegalArgumentException(
                     "GSTIN is required for B2B customers");
         }
 
         if (type == CustomerType.B2C && gstin != null) {
-
             throw new IllegalArgumentException(
                     "GSTIN should not be provided for B2C customers");
         }
@@ -235,7 +227,9 @@ public class CustomerService {
 
         String value = normalize(email);
 
-        return value == null ? null : value.toLowerCase();
+        return value == null
+                ? null
+                : value.toLowerCase(Locale.ROOT);
     }
 
     // 11. NORMALIZE GSTIN
@@ -243,10 +237,29 @@ public class CustomerService {
 
         String value = normalize(gstin);
 
-        return value == null ? null : value.toUpperCase();
+        return value == null
+                ? null
+                : value.toUpperCase(Locale.ROOT);
     }
 
-    // 12. CONVERT ENTITY TO RESPONSE DTO
+    // 12. NORMALIZE STATE CODE
+    private String normalizeStateCode(String stateCode) {
+
+        String value = normalize(stateCode);
+
+        if (value == null) {
+            return null;
+        }
+
+        if (!value.matches("^[0-9]{2}$")) {
+            throw new IllegalArgumentException(
+                    "State code must contain exactly 2 digits");
+        }
+
+        return value;
+    }
+
+    // 13. CONVERT ENTITY TO RESPONSE DTO
     private CustomerResponse mapToResponse(Customer customer) {
 
         CustomerResponse response = new CustomerResponse();
@@ -260,6 +273,7 @@ public class CustomerService {
         response.setAddress(customer.getAddress());
         response.setCity(customer.getCity());
         response.setState(customer.getState());
+        response.setStateCode(customer.getStateCode());
         response.setPincode(customer.getPincode());
         response.setActive(customer.isActive());
         response.setCreatedAt(customer.getCreatedAt());

@@ -46,6 +46,7 @@ public class CustomerRequest {
 
     @Pattern(regexp = "^[0-9]{2}$",
             message = "State code must contain 2 digits")
+
     private String stateCode;
 
     public String getStateCode() {
