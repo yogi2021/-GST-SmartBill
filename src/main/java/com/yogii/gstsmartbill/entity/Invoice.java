@@ -65,11 +65,33 @@ public class Invoice {
     @Column(precision = 12, scale = 2, nullable = false)
     private BigDecimal grandTotal;
 
+    @Column(length = 500)
+    private String cancellationReason;
+
+    private LocalDateTime cancelledAt;
+
     private LocalDateTime createdAt;
+
 
     @PrePersist
     public void onCreate() {
         createdAt = LocalDateTime.now();
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
     }
 
     public Long getId() {
