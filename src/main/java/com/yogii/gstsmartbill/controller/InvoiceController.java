@@ -12,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/invoices")
 public class InvoiceController {
@@ -34,5 +36,24 @@ public class InvoiceController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    // GET ALL INVOICES
+    @GetMapping
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'BILLING_STAFF')")
+    public ResponseEntity<List<InvoiceResponse>> getAllInvoices() {
+
+        return ResponseEntity.ok(
+                invoiceService.getAllInvoices());
+    }
+
+    // GET INVOICE BY ID
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'BILLING_STAFF')")
+    public ResponseEntity<InvoiceResponse> getInvoiceById(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                invoiceService.getInvoiceById(id));
     }
 }

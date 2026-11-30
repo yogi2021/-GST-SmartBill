@@ -14,32 +14,22 @@ import java.util.Optional;
 public interface InvoiceRepository
         extends JpaRepository<Invoice, Long> {
 
-    // 1. Get all invoices of a tenant
     List<Invoice> findByTenant_Id(Long tenantId);
 
-    // 2. Get invoice history - latest invoice first
     List<Invoice> findByTenant_IdOrderByInvoiceDateDescIdDesc(
-            Long tenantId
-    );
+            Long tenantId);
 
-    // 3. Get invoice by ID and tenant ID
     Optional<Invoice> findByIdAndTenant_Id(
             Long id,
-            Long tenantId
-    );
+            Long tenantId);
 
-    // 4. Get latest invoice of a tenant
     Optional<Invoice> findTopByTenant_IdOrderByIdDesc(
-            Long tenantId
-    );
+            Long tenantId);
 
-    // 5. Check duplicate invoice number
     boolean existsByInvoiceNumberAndTenant_Id(
             String invoiceNumber,
-            Long tenantId
-    );
+            Long tenantId);
 
-    // 6. Get invoices between two dates
     @Query("""
         SELECT i FROM Invoice i
         WHERE i.tenant.id = :tenantId
@@ -50,6 +40,5 @@ public interface InvoiceRepository
     List<Invoice> findInvoicesByFinancialYear(
             @Param("tenantId") Long tenantId,
             @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
-    );
+            @Param("endDate") LocalDate endDate);
 }

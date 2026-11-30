@@ -19,7 +19,8 @@ import java.util.List;
 public class InvoiceService {
 
     private static final int SCALE = 2;
-    private static final RoundingMode ROUNDING = RoundingMode.HALF_UP;
+    private static final RoundingMode ROUNDING =
+            RoundingMode.HALF_UP;
 
     private final InvoiceRepository invoiceRepository;
     private final InvoiceItemRepository invoiceItemRepository;
@@ -47,20 +48,21 @@ public class InvoiceService {
         this.currentUserService = currentUserService;
     }
 
-    // CREATE INVOICE
+    // 1. CREATE INVOICE
     @Transactional
     public InvoiceResponse createInvoice(InvoiceRequest request) {
 
         Long tenantId = currentUserService.getCurrentTenantId();
 
-        // 1. Get logged-in tenant
+        // Get logged-in tenant
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Tenant not found"));
 
-        // 2. Validate customer ownership
+        // Validate customer ownership
         Customer customer = customerRepository
-                .findByIdAndTenant_Id(request.getCustomerId(), tenantId)
+                .findByIdAndTenant_Id(
+                        request.getCustomerId(), tenantId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Customer not found"));
 
@@ -69,7 +71,7 @@ public class InvoiceService {
                     "Customer is inactive");
         }
 
-        // 3. Validate state codes
+        // Validate state codes
         String sellerState = tenant.getStateCode();
         String customerState = customer.getStateCode();
 
@@ -79,13 +81,15 @@ public class InvoiceService {
         }
 
         boolean intraState =
-                sellerState.equals(customerState);
+                sellerState.trim().equalsIgnoreCase(
+                        customerState.trim());
 
-        // 4. Create invoice
+        // Invoice date
         LocalDate invoiceDate = LocalDate.now();
 
         if (request.getDueDate() != null &&
                 request.getDueDate().isBefore(invoiceDate)) {
+
             throw new IllegalArgumentException(
                     "Due date cannot be before invoice date");
         }
@@ -99,7 +103,7 @@ public class InvoiceService {
         invoice.setInvoiceStatus(InvoiceStatus.ISSUED);
         invoice.setPaymentStatus(PaymentStatus.UNPAID);
 
-        // 5. Generate invoice number
+        // Generate invoice number
         String invoiceNumber =
                 invoiceNumberService.generateInvoiceNumber(
                         tenantId, invoiceDate);
@@ -113,7 +117,14 @@ public class InvoiceService {
 
         List<InvoiceItem> invoiceItems = new ArrayList<>();
 
-        // 6. Process invoice products
+        // Process invoice products
+        if (request.getItems() == null ||
+                request.getItems().isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "Invoice must contain at least one item");
+        }
+
         for (InvoiceItemRequest itemRequest : request.getItems()) {
 
             Product product = productRepository
@@ -126,7 +137,9 @@ public class InvoiceService {
 
             BigDecimal quantity = itemRequest.getQuantity();
 
-            if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
+            if (quantity == null ||
+                    quantity.compareTo(BigDecimal.ZERO) <= 0) {
+
                 throw new IllegalArgumentException(
                         "Quantity must be greater than zero");
             }
@@ -140,6 +153,7 @@ public class InvoiceService {
 
             if (availableStock == null ||
                     availableStock.compareTo(quantity) < 0) {
+
                 throw new IllegalArgumentException(
                         "Insufficient stock for product: "
                                 + product.getProductName());
@@ -150,25 +164,33 @@ public class InvoiceService {
 
             if (unitPrice == null ||
                     unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+
                 throw new IllegalArgumentException(
                         "Invalid selling price");
             }
 
             if (gstRate == null ||
                     gstRate.compareTo(BigDecimal.ZERO) < 0 ||
-                    gstRate.compareTo(new BigDecimal("100")) > 0) {
+                    gstRate.compareTo(
+                            new BigDecimal("100")) > 0) {
+
                 throw new IllegalArgumentException(
                         "Invalid GST rate");
             }
 
-            // 7. Calculate GST
+            // Calculate taxable amount
             BigDecimal taxableAmount = quantity
                     .multiply(unitPrice)
                     .setScale(SCALE, ROUNDING);
 
+            // Calculate GST
             BigDecimal totalGst = taxableAmount
                     .multiply(gstRate)
-                    .divide(new BigDecimal("100"), SCALE, ROUNDING);
+                    .divide(
+                            new BigDecimal("100"),
+                            SCALE,
+                            ROUNDING
+                    );
 
             BigDecimal cgst = BigDecimal.ZERO;
             BigDecimal sgst = BigDecimal.ZERO;
@@ -176,8 +198,11 @@ public class InvoiceService {
 
             if (intraState) {
 
-                cgst = totalGst
-                        .divide(new BigDecimal("2"), SCALE, ROUNDING);
+                cgst = totalGst.divide(
+                        new BigDecimal("2"),
+                        SCALE,
+                        ROUNDING
+                );
 
                 sgst = totalGst.subtract(cgst);
 
@@ -186,9 +211,10 @@ public class InvoiceService {
                 igst = totalGst;
             }
 
-            BigDecimal itemTotal = taxableAmount.add(totalGst);
+            BigDecimal itemTotal =
+                    taxableAmount.add(totalGst);
 
-            // 8. Create invoice item snapshot
+            // Create invoice item snapshot
             InvoiceItem invoiceItem = new InvoiceItem();
 
             invoiceItem.setInvoice(invoice);
@@ -206,20 +232,20 @@ public class InvoiceService {
 
             invoiceItems.add(invoiceItem);
 
-            // 9. Update totals
+            // Update invoice totals
             taxableTotal = taxableTotal.add(taxableAmount);
             cgstTotal = cgstTotal.add(cgst);
             sgstTotal = sgstTotal.add(sgst);
             igstTotal = igstTotal.add(igst);
 
-            // 10. Deduct stock
+            // Deduct product stock
             product.setStockQuantity(
                     availableStock.subtract(quantity));
 
             productRepository.save(product);
         }
 
-        // 11. Calculate invoice totals
+        // Calculate final invoice totals
         BigDecimal totalGst = cgstTotal
                 .add(sgstTotal)
                 .add(igstTotal);
@@ -240,18 +266,58 @@ public class InvoiceService {
         invoice.setRoundOff(roundOff);
         invoice.setGrandTotal(grandTotal);
 
-        // 12. Save invoice
+        // Save invoice
         Invoice savedInvoice =
                 invoiceRepository.saveAndFlush(invoice);
 
-        // 13. Save invoice items
+        // Save invoice items
         invoiceItemRepository.saveAll(invoiceItems);
 
-        // 14. Return response
         return mapToResponse(savedInvoice, invoiceItems);
     }
 
-    // CONVERT ENTITY TO RESPONSE
+    // 2. GET ALL INVOICES - TENANT WISE
+    @Transactional(readOnly = true)
+    public List<InvoiceResponse> getAllInvoices() {
+
+        Long tenantId = currentUserService.getCurrentTenantId();
+
+        List<Invoice> invoices =
+                invoiceRepository
+                        .findByTenant_IdOrderByInvoiceDateDescIdDesc(
+                                tenantId);
+
+        return invoices.stream()
+                .map(invoice -> {
+
+                    List<InvoiceItem> items =
+                            invoiceItemRepository
+                                    .findByInvoice_Id(invoice.getId());
+
+                    return mapToResponse(invoice, items);
+                })
+                .toList();
+    }
+
+    // 3. GET INVOICE BY ID - TENANT SECURITY
+    @Transactional(readOnly = true)
+    public InvoiceResponse getInvoiceById(Long id) {
+
+        Long tenantId = currentUserService.getCurrentTenantId();
+
+        Invoice invoice = invoiceRepository
+                .findByIdAndTenant_Id(id, tenantId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Invoice not found"));
+
+        List<InvoiceItem> items =
+                invoiceItemRepository.findByInvoice_Id(id);
+
+        return mapToResponse(invoice, items);
+    }
+
+    // 4. CONVERT ENTITY TO RESPONSE DTO
     private InvoiceResponse mapToResponse(
             Invoice invoice,
             List<InvoiceItem> items) {
@@ -260,7 +326,9 @@ public class InvoiceService {
 
         response.setId(invoice.getId());
         response.setInvoiceNumber(invoice.getInvoiceNumber());
+
         response.setCustomerId(invoice.getCustomer().getId());
+
         response.setCustomerName(
                 invoice.getCustomer().getCustomerName());
 
@@ -279,29 +347,41 @@ public class InvoiceService {
         response.setGrandTotal(invoice.getGrandTotal());
 
         List<InvoiceItemResponse> itemResponses =
-                items.stream().map(item -> {
+                items.stream()
+                        .map(item -> {
 
-                    InvoiceItemResponse itemResponse =
-                            new InvoiceItemResponse();
+                            InvoiceItemResponse itemResponse =
+                                    new InvoiceItemResponse();
 
-                    itemResponse.setProductId(
-                            item.getProduct().getId());
+                            itemResponse.setProductId(
+                                    item.getProduct() == null
+                                            ? null
+                                            : item.getProduct().getId());
 
-                    itemResponse.setItemName(item.getItemName());
-                    itemResponse.setHsnCode(item.getHsnCode());
-                    itemResponse.setQuantity(item.getQuantity());
-                    itemResponse.setUnitPrice(item.getUnitPrice());
-                    itemResponse.setGstRate(item.getGstRate());
-                    itemResponse.setTaxableAmount(
-                            item.getTaxableAmount());
-                    itemResponse.setCgstAmount(item.getCgstAmount());
-                    itemResponse.setSgstAmount(item.getSgstAmount());
-                    itemResponse.setIgstAmount(item.getIgstAmount());
-                    itemResponse.setTotalAmount(item.getTotalAmount());
+                            itemResponse.setItemName(item.getItemName());
+                            itemResponse.setHsnCode(item.getHsnCode());
+                            itemResponse.setQuantity(item.getQuantity());
+                            itemResponse.setUnitPrice(item.getUnitPrice());
+                            itemResponse.setGstRate(item.getGstRate());
 
-                    return itemResponse;
+                            itemResponse.setTaxableAmount(
+                                    item.getTaxableAmount());
 
-                }).toList();
+                            itemResponse.setCgstAmount(
+                                    item.getCgstAmount());
+
+                            itemResponse.setSgstAmount(
+                                    item.getSgstAmount());
+
+                            itemResponse.setIgstAmount(
+                                    item.getIgstAmount());
+
+                            itemResponse.setTotalAmount(
+                                    item.getTotalAmount());
+
+                            return itemResponse;
+                        })
+                        .toList();
 
         response.setItems(itemResponses);
 
