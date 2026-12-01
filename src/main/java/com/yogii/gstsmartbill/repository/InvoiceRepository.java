@@ -11,6 +11,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
 public interface InvoiceRepository
         extends JpaRepository<Invoice, Long> {
 
@@ -41,4 +46,15 @@ public interface InvoiceRepository
             @Param("tenantId") Long tenantId,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    SELECT i FROM Invoice i
+    WHERE i.id = :invoiceId
+    AND i.tenant.id = :tenantId
+""")
+    Optional<Invoice> findByIdAndTenant_IdForUpdate(
+            @Param("invoiceId") Long invoiceId,
+            @Param("tenantId") Long tenantId
+    );
 }
