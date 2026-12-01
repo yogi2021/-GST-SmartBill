@@ -67,4 +67,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("tenantId") Long tenantId
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    SELECT p FROM Product p
+    WHERE p.id = :productId
+    AND p.tenant.id = :tenantId
+""")
+    Optional<Product> findProductForStockUpdate(
+            @Param("productId") Long productId,
+            @Param("tenantId") Long tenantId
+    );
+
 }
