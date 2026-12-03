@@ -14,7 +14,8 @@ public class InvoicePdfController {
 
     private final InvoicePdfService invoicePdfService;
 
-    public InvoicePdfController(InvoicePdfService invoicePdfService) {
+    public InvoicePdfController(
+            InvoicePdfService invoicePdfService) {
         this.invoicePdfService = invoicePdfService;
     }
 
@@ -22,7 +23,8 @@ public class InvoicePdfController {
     public ResponseEntity<byte[]> downloadInvoicePdf(
             @PathVariable Long invoiceId) {
 
-        byte[] pdf = invoicePdfService.generateInvoicePdf(invoiceId);
+        byte[] pdf =
+                invoicePdfService.generateInvoicePdf(invoiceId);
 
         return ResponseEntity.ok()
                 .header(

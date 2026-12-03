@@ -31,7 +31,6 @@ public class InvoiceService {
     private final CurrentUserService currentUserService;
     private final StockMovementRepository stockMovementRepository;
 
-    // CONSTRUCTOR INJECTION
     public InvoiceService(
             InvoiceRepository invoiceRepository,
             InvoiceItemRepository invoiceItemRepository,
@@ -58,12 +57,10 @@ public class InvoiceService {
 
         Long tenantId = currentUserService.getCurrentTenantId();
 
-        // Get logged-in tenant
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Tenant not found"));
 
-        // Validate customer ownership
         Customer customer = customerRepository
                 .findByIdAndTenant_Id(request.getCustomerId(), tenantId)
                 .orElseThrow(() ->
@@ -73,7 +70,6 @@ public class InvoiceService {
             throw new IllegalArgumentException("Customer is inactive");
         }
 
-        // Validate state codes
         String sellerState = tenant.getStateCode();
         String customerState = customer.getStateCode();
 
@@ -85,18 +81,20 @@ public class InvoiceService {
         boolean intraState = sellerState.trim()
                 .equalsIgnoreCase(customerState.trim());
 
-        // Invoice date
         LocalDate invoiceDate = LocalDate.now();
 
         if (request.getDueDate() != null &&
                 request.getDueDate().isBefore(invoiceDate)) {
-
             throw new IllegalArgumentException(
                     "Due date cannot be before invoice date");
         }
 
-        Invoice invoice = new Invoice();
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Invoice must contain at least one item");
+        }
 
+        Invoice invoice = new Invoice();
         invoice.setTenant(tenant);
         invoice.setCustomer(customer);
         invoice.setInvoiceDate(invoiceDate);
@@ -104,7 +102,6 @@ public class InvoiceService {
         invoice.setInvoiceStatus(InvoiceStatus.ISSUED);
         invoice.setPaymentStatus(PaymentStatus.UNPAID);
 
-        // Generate invoice number
         String invoiceNumber =
                 invoiceNumberService.generateInvoiceNumber(
                         tenantId, invoiceDate);
@@ -117,19 +114,8 @@ public class InvoiceService {
         BigDecimal igstTotal = BigDecimal.ZERO;
 
         List<InvoiceItem> invoiceItems = new ArrayList<>();
-
-        // Collect stock audit records
         List<StockMovement> stockMovements = new ArrayList<>();
 
-        // Validate invoice items
-        if (request.getItems() == null ||
-                request.getItems().isEmpty()) {
-
-            throw new IllegalArgumentException(
-                    "Invoice must contain at least one item");
-        }
-
-        // Process invoice products
         for (InvoiceItemRequest itemRequest : request.getItems()) {
 
             Product product = productRepository
@@ -144,7 +130,6 @@ public class InvoiceService {
 
             if (quantity == null ||
                     quantity.compareTo(BigDecimal.ZERO) <= 0) {
-
                 throw new IllegalArgumentException(
                         "Quantity must be greater than zero");
             }
@@ -158,7 +143,6 @@ public class InvoiceService {
 
             if (stockBefore == null ||
                     stockBefore.compareTo(quantity) < 0) {
-
                 throw new IllegalArgumentException(
                         "Insufficient stock for product: "
                                 + product.getProductName());
@@ -169,7 +153,6 @@ public class InvoiceService {
 
             if (unitPrice == null ||
                     unitPrice.compareTo(BigDecimal.ZERO) < 0) {
-
                 throw new IllegalArgumentException(
                         "Invalid selling price");
             }
@@ -177,47 +160,33 @@ public class InvoiceService {
             if (gstRate == null ||
                     gstRate.compareTo(BigDecimal.ZERO) < 0 ||
                     gstRate.compareTo(new BigDecimal("100")) > 0) {
-
                 throw new IllegalArgumentException(
                         "Invalid GST rate");
             }
 
-            // Calculate taxable amount
             BigDecimal taxableAmount = quantity
                     .multiply(unitPrice)
                     .setScale(SCALE, ROUNDING);
 
-            // Calculate GST
             BigDecimal totalGst = taxableAmount
                     .multiply(gstRate)
-                    .divide(
-                            new BigDecimal("100"),
-                            SCALE,
-                            ROUNDING);
+                    .divide(new BigDecimal("100"), SCALE, ROUNDING);
 
             BigDecimal cgst = BigDecimal.ZERO;
             BigDecimal sgst = BigDecimal.ZERO;
             BigDecimal igst = BigDecimal.ZERO;
 
             if (intraState) {
-
                 cgst = totalGst.divide(
-                        new BigDecimal("2"),
-                        SCALE,
-                        ROUNDING);
-
+                        new BigDecimal("2"), SCALE, ROUNDING);
                 sgst = totalGst.subtract(cgst);
-
             } else {
-
                 igst = totalGst;
             }
 
             BigDecimal itemTotal = taxableAmount.add(totalGst);
 
-            // Create invoice item snapshot
             InvoiceItem invoiceItem = new InvoiceItem();
-
             invoiceItem.setInvoice(invoice);
             invoiceItem.setProduct(product);
             invoiceItem.setItemName(product.getProductName());
@@ -233,21 +202,18 @@ public class InvoiceService {
 
             invoiceItems.add(invoiceItem);
 
-            // Update invoice totals
             taxableTotal = taxableTotal.add(taxableAmount);
             cgstTotal = cgstTotal.add(cgst);
             sgstTotal = sgstTotal.add(sgst);
             igstTotal = igstTotal.add(igst);
 
-            // Deduct product stock
+            // Deduct stock
             BigDecimal stockAfter = stockBefore.subtract(quantity);
-
             product.setStockQuantity(stockAfter);
             productRepository.save(product);
 
-            // Create SALE stock movement
+            // Create stock movement audit record
             StockMovement movement = new StockMovement();
-
             movement.setTenant(tenant);
             movement.setProduct(product);
             movement.setMovementType(StockMovementType.SALE);
@@ -260,11 +226,7 @@ public class InvoiceService {
             stockMovements.add(movement);
         }
 
-        // Calculate final invoice totals
-        BigDecimal totalGst = cgstTotal
-                .add(sgstTotal)
-                .add(igstTotal);
-
+        BigDecimal totalGst = cgstTotal.add(sgstTotal).add(igstTotal);
         BigDecimal subTotal = taxableTotal.add(totalGst);
 
         BigDecimal grandTotal = subTotal
@@ -281,18 +243,14 @@ public class InvoiceService {
         invoice.setRoundOff(roundOff);
         invoice.setGrandTotal(grandTotal);
 
-        // Save invoice
         Invoice savedInvoice = invoiceRepository.saveAndFlush(invoice);
 
-        // Save invoice items
         invoiceItemRepository.saveAll(invoiceItems);
 
-        // Link stock movements to saved invoice
         for (StockMovement movement : stockMovements) {
             movement.setInvoice(savedInvoice);
         }
 
-        // Save stock audit records
         stockMovementRepository.saveAll(stockMovements);
 
         return mapToResponse(savedInvoice, invoiceItems);
@@ -311,7 +269,6 @@ public class InvoiceService {
 
         return invoices.stream()
                 .map(invoice -> {
-
                     List<InvoiceItem> items =
                             invoiceItemRepository
                                     .findByInvoice_Id(invoice.getId());
@@ -329,32 +286,27 @@ public class InvoiceService {
 
         Long tenantId = currentUserService.getCurrentTenantId();
 
-        // Find invoice with tenant restriction and row lock
         Invoice invoice = invoiceRepository
                 .findByIdAndTenant_IdForUpdate(invoiceId, tenantId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Invoice not found"));
 
-        // Prevent duplicate cancellation
         if (invoice.getInvoiceStatus() == InvoiceStatus.CANCELLED) {
             throw new IllegalArgumentException(
                     "Invoice is already cancelled");
         }
 
-        // Do not cancel invoices with payments yet
         if (invoice.getPaymentStatus() != PaymentStatus.UNPAID) {
             throw new IllegalArgumentException(
                     "Paid or partially paid invoices cannot be cancelled. "
                             + "Handle payment reversal first.");
         }
 
-        // Get invoice items
         List<InvoiceItem> items =
                 invoiceItemRepository.findByInvoice_Id(invoiceId);
 
         List<StockMovement> stockMovements = new ArrayList<>();
 
-        // Restore product stock
         for (InvoiceItem item : items) {
 
             if (item.getProduct() == null) {
@@ -364,8 +316,7 @@ public class InvoiceService {
 
             Product product = productRepository
                     .findProductForStockUpdate(
-                            item.getProduct().getId(),
-                            tenantId)
+                            item.getProduct().getId(), tenantId)
                     .orElseThrow(() ->
                             new ResourceNotFoundException(
                                     "Product not found for stock restoration"));
@@ -383,14 +334,11 @@ public class InvoiceService {
             product.setStockQuantity(stockAfter);
             productRepository.save(product);
 
-            // Create SALE_CANCEL movement
             StockMovement movement = new StockMovement();
-
             movement.setTenant(invoice.getTenant());
             movement.setProduct(product);
             movement.setInvoice(invoice);
-            movement.setMovementType(
-                    StockMovementType.SALE_CANCEL);
+            movement.setMovementType(StockMovementType.SALE_CANCEL);
             movement.setQuantity(item.getQuantity());
             movement.setStockBefore(stockBefore);
             movement.setStockAfter(stockAfter);
@@ -401,10 +349,8 @@ public class InvoiceService {
             stockMovements.add(movement);
         }
 
-        // Save stock movement audit records
         stockMovementRepository.saveAll(stockMovements);
 
-        // Update invoice cancellation details
         invoice.setInvoiceStatus(InvoiceStatus.CANCELLED);
         invoice.setCancellationReason(request.getReason());
         invoice.setCancelledAt(LocalDateTime.now());
@@ -423,8 +369,7 @@ public class InvoiceService {
         Invoice invoice = invoiceRepository
                 .findByIdAndTenant_Id(id, tenantId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Invoice not found"));
+                        new ResourceNotFoundException("Invoice not found"));
 
         List<InvoiceItem> items =
                 invoiceItemRepository.findByInvoice_Id(id);
@@ -441,9 +386,7 @@ public class InvoiceService {
 
         response.setId(invoice.getId());
         response.setInvoiceNumber(invoice.getInvoiceNumber());
-
         response.setCustomerId(invoice.getCustomer().getId());
-
         response.setCustomerName(
                 invoice.getCustomer().getCustomerName());
 
