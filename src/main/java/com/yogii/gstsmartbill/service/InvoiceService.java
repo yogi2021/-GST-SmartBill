@@ -299,6 +299,72 @@ public class InvoiceService {
                 .toList();
     }
 
+
+    @Transactional
+    public InvoiceResponse cancelInvoice(
+            Long invoiceId,
+            CancellationRequest request) {
+
+        Long tenantId = currentUserService.getCurrentTenantId();
+
+        // 1. Find invoice with tenant restriction and row lock
+        Invoice invoice = invoiceRepository
+                .findByIdAndTenant_IdForUpdate(invoiceId, tenantId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Invoice not found"));
+
+        // 2. Prevent duplicate cancellation
+        if (invoice.getInvoiceStatus() == InvoiceStatus.CANCELLED) {
+            throw new IllegalArgumentException(
+                    "Invoice is already cancelled");
+        }
+
+        // 3. Do not cancel invoices with payments yet
+        if (invoice.getPaymentStatus() != PaymentStatus.UNPAID) {
+            throw new IllegalArgumentException(
+                    "Paid or partially paid invoices cannot be cancelled. Handle payment reversal first.");
+        }
+
+        // 4. Get invoice items
+        List<InvoiceItem> items =
+                invoiceItemRepository.findByInvoice_Id(invoiceId);
+
+        // 5. Restore product stock
+        for (InvoiceItem item : items) {
+
+            if (item.getProduct() == null) {
+                throw new IllegalStateException(
+                        "Product reference missing. Cannot restore stock.");
+            }
+
+            Product product = productRepository
+                    .findProductForStockUpdate(
+                            item.getProduct().getId(),
+                            tenantId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Product not found for stock restoration"));
+
+            BigDecimal restoredStock =
+                    product.getStockQuantity().add(item.getQuantity());
+
+            product.setStockQuantity(restoredStock);
+
+            productRepository.save(product);
+        }
+
+        // 6. Update invoice status
+        invoice.setInvoiceStatus(InvoiceStatus.CANCELLED);
+        invoice.setCancellationReason(request.getReason());
+        invoice.setCancelledAt(LocalDateTime.now());
+
+        invoiceRepository.save(invoice);
+
+        // 7. Return updated invoice
+        return mapToResponse(invoice);
+    }
+
+
     // 3. GET INVOICE BY ID - TENANT SECURITY
     @Transactional(readOnly = true)
     public InvoiceResponse getInvoiceById(Long id) {
@@ -386,5 +452,7 @@ public class InvoiceService {
         response.setItems(itemResponses);
 
         return response;
+
+
     }
 }

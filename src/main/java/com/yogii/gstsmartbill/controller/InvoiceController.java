@@ -14,6 +14,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
+import jakarta.validation.Valid;
+import com.yogii.gstsmartbill.dto.CancellationRequest;
+
 @RestController
 @RequestMapping("/api/invoices")
 public class InvoiceController {
@@ -55,5 +60,26 @@ public class InvoiceController {
 
         return ResponseEntity.ok(
                 invoiceService.getInvoiceById(id));
+
+
+        @PatchMapping("/{id}/cancel")
+        @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+        public ResponseEntity<ApiResponse<InvoiceResponse>> cancelInvoice(
+                @PathVariable Long id,
+                @Valid @RequestBody CancellationRequest request) {
+
+            InvoiceResponse response =
+                    invoiceService.cancelInvoice(id, request);
+
+            return ResponseEntity.ok(
+                    new ApiResponse<>(
+                            true,
+                            "Invoice cancelled and stock restored successfully",
+                            response
+                    )
+            );
+        }
+
+
     }
 }
