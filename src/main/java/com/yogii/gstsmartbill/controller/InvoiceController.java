@@ -1,6 +1,8 @@
 
 package com.yogii.gstsmartbill.controller;
 
+import com.yogii.gstsmartbill.dto.ApiResponse;
+import com.yogii.gstsmartbill.dto.CancellationRequest;
 import com.yogii.gstsmartbill.dto.InvoiceRequest;
 import com.yogii.gstsmartbill.dto.InvoiceResponse;
 import com.yogii.gstsmartbill.service.InvoiceService;
@@ -13,11 +15,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.security.access.prepost.PreAuthorize;
-import jakarta.validation.Valid;
-import com.yogii.gstsmartbill.dto.CancellationRequest;
 
 @RestController
 @RequestMapping("/api/invoices")
@@ -49,7 +46,8 @@ public class InvoiceController {
     public ResponseEntity<List<InvoiceResponse>> getAllInvoices() {
 
         return ResponseEntity.ok(
-                invoiceService.getAllInvoices());
+                invoiceService.getAllInvoices()
+        );
     }
 
     // GET INVOICE BY ID
@@ -59,27 +57,26 @@ public class InvoiceController {
             @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                invoiceService.getInvoiceById(id));
+                invoiceService.getInvoiceById(id)
+        );
+    }
 
+    // CANCEL INVOICE
+    @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    public ResponseEntity<ApiResponse<InvoiceResponse>> cancelInvoice(
+            @PathVariable Long id,
+            @Valid @RequestBody CancellationRequest request) {
 
-        @PatchMapping("/{id}/cancel")
-        @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
-        public ResponseEntity<ApiResponse<InvoiceResponse>> cancelInvoice(
-                @PathVariable Long id,
-                @Valid @RequestBody CancellationRequest request) {
+        InvoiceResponse response =
+                invoiceService.cancelInvoice(id, request);
 
-            InvoiceResponse response =
-                    invoiceService.cancelInvoice(id, request);
-
-            return ResponseEntity.ok(
-                    new ApiResponse<>(
-                            true,
-                            "Invoice cancelled and stock restored successfully",
-                            response
-                    )
-            );
-        }
-
-
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Invoice cancelled and stock restored successfully",
+                        response
+                )
+        );
     }
 }
