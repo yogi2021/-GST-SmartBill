@@ -17,6 +17,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -46,15 +47,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
 
+        // No token: continue to Spring Security.
+        // SecurityConfig will return 401 for protected endpoints.
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+
             filterChain.doFilter(request, response);
             return;
         }
 
-        String token = authHeader.substring(7);
+        String token = authHeader.substring(7).trim();
+
+        if (token.isEmpty()) {
+            sendUnauthorized(response, "Bearer token is empty");
+            return;
+        }
 
         try {
 
+            // Extract JWT claims
             Claims claims = jwtService.extractAllClaims(token);
 
             String email = claims.getSubject();
@@ -63,27 +73,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     claims.get("tenantId", Number.class);
 
             if (email == null || tenantIdValue == null) {
-                response.sendError(
-                        HttpServletResponse.SC_UNAUTHORIZED,
-                        "Invalid JWT claims"
-                );
+
+                sendUnauthorized(response, "Invalid JWT claims");
                 return;
             }
 
             Long tenantId = tenantIdValue.longValue();
 
+            // Find user using both email and tenant ID
             User user = userRepository
                     .findByEmailAndTenant_Id(email, tenantId)
                     .orElse(null);
 
             if (user == null || !jwtService.isTokenValid(token, user)) {
-                response.sendError(
-                        HttpServletResponse.SC_UNAUTHORIZED,
+
+                sendUnauthorized(
+                        response,
                         "Invalid or expired token"
                 );
+
                 return;
             }
 
+            // Set authenticated user in SecurityContext
             if (SecurityContextHolder.getContext()
                     .getAuthentication() == null) {
 
@@ -116,16 +128,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             SecurityContextHolder.clearContext();
 
-            response.sendError(
-                    HttpServletResponse.SC_UNAUTHORIZED,
+            sendUnauthorized(
+                    response,
                     "Invalid or expired JWT"
             );
+
             return;
         }
 
         filterChain.doFilter(request, response);
-
-
     }
 
+    // Standardized 401 response for invalid JWT
+    private void sendUnauthorized(
+            HttpServletResponse response,
+            String message) throws IOException {
+
+        SecurityContextHolder.clearContext();
+
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+
+        response.getWriter().write(
+                """
+                {
+                    "success": false,
+                    "message": "%s"
+                }
+                """.formatted(message)
+        );
+    }
 }
