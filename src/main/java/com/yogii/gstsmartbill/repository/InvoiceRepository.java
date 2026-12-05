@@ -3,6 +3,8 @@ package com.yogii.gstsmartbill.repository;
 
 import com.yogii.gstsmartbill.entity.Invoice;
 import com.yogii.gstsmartbill.entity.InvoiceStatus;
+import com.yogii.gstsmartbill.entity.Payment;
+import com.yogii.gstsmartbill.entity.PaymentStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -15,14 +17,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import com.yogii.gstsmartbill.entity.Payment;
-import com.yogii.gstsmartbill.entity.PaymentStatus;
 
-import com.yogii.gstsmartbill.entity.PaymentStatus;
-import java.math.BigDecimal;
-
-public interface InvoiceRepository
-        extends JpaRepository<Invoice, Long> {
+public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     // EXISTING QUERIES
 
@@ -59,6 +55,7 @@ public interface InvoiceRepository
             @Param("endDate") LocalDate endDate
     );
 
+
     // DASHBOARD - TODAY'S SALES
 
     @Query("""
@@ -73,8 +70,9 @@ public interface InvoiceRepository
             @Param("status") InvoiceStatus status,
             @Param("today") LocalDate today
     );
-    // DASHBOARD - MONTHLY SALES
 
+
+    // DASHBOARD - MONTHLY SALES
 
     @Query("""
             SELECT COALESCE(SUM(i.grandTotal), 0)
@@ -98,9 +96,8 @@ public interface InvoiceRepository
             InvoiceStatus status
     );
 
-    // DASHBOARD - GST SUMMARY
-    // CURRENT MONTH
 
+    // DASHBOARD - GST SUMMARY
 
     @Query("""
             SELECT COALESCE(SUM(i.cgstAmount), 0)
@@ -159,6 +156,105 @@ public interface InvoiceRepository
     );
 
 
+    // DASHBOARD - PENDING PAYMENTS
+
+    @Query("""
+            SELECT COALESCE(
+                SUM(
+                    i.grandTotal - COALESCE(
+                        (
+                            SELECT SUM(p.amount)
+                            FROM Payment p
+                            WHERE p.invoice.id = i.id
+                            AND p.tenant.id = :tenantId
+                        ),
+                        0
+                    )
+                ),
+                0
+            )
+            FROM Invoice i
+            WHERE i.tenant.id = :tenantId
+            AND i.invoiceStatus = :invoiceStatus
+            AND i.paymentStatus <> :paidStatus
+            """)
+    BigDecimal getPendingPayments(
+            @Param("tenantId") Long tenantId,
+            @Param("invoiceStatus") InvoiceStatus invoiceStatus,
+            @Param("paidStatus") PaymentStatus paidStatus
+    );
+
+
+    // SALES REPORT - TOTAL INVOICES
+
+    @Query("""
+            SELECT COUNT(i)
+            FROM Invoice i
+            WHERE i.tenant.id = :tenantId
+            AND i.invoiceStatus = :status
+            AND i.invoiceDate BETWEEN :startDate AND :endDate
+            """)
+    long countSalesReportInvoices(
+            @Param("tenantId") Long tenantId,
+            @Param("status") InvoiceStatus status,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+
+    // SALES REPORT - TOTAL TAXABLE AMOUNT
+
+    @Query("""
+            SELECT COALESCE(SUM(i.taxableAmount), 0)
+            FROM Invoice i
+            WHERE i.tenant.id = :tenantId
+            AND i.invoiceStatus = :status
+            AND i.invoiceDate BETWEEN :startDate AND :endDate
+            """)
+    BigDecimal getSalesReportTaxableAmount(
+            @Param("tenantId") Long tenantId,
+            @Param("status") InvoiceStatus status,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+
+    // SALES REPORT - TOTAL GST
+
+    @Query("""
+            SELECT COALESCE(SUM(i.totalGst), 0)
+            FROM Invoice i
+            WHERE i.tenant.id = :tenantId
+            AND i.invoiceStatus = :status
+            AND i.invoiceDate BETWEEN :startDate AND :endDate
+            """)
+    BigDecimal getSalesReportTotalGst(
+            @Param("tenantId") Long tenantId,
+            @Param("status") InvoiceStatus status,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+
+    // SALES REPORT - TOTAL SALES
+
+    @Query("""
+            SELECT COALESCE(SUM(i.grandTotal), 0)
+            FROM Invoice i
+            WHERE i.tenant.id = :tenantId
+            AND i.invoiceStatus = :status
+            AND i.invoiceDate BETWEEN :startDate AND :endDate
+            """)
+    BigDecimal getSalesReportTotalSales(
+            @Param("tenantId") Long tenantId,
+            @Param("status") InvoiceStatus status,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+
+    // FIND INVOICE WITH LOCK
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT i FROM Invoice i
@@ -168,32 +264,6 @@ public interface InvoiceRepository
     Optional<Invoice> findByIdAndTenant_IdForUpdate(
             @Param("invoiceId") Long invoiceId,
             @Param("tenantId") Long tenantId
-    );
-
-    @Query("""
-        SELECT COALESCE(
-            SUM(
-                i.grandTotal - COALESCE(
-                    (
-                        SELECT SUM(p.amount)
-                        FROM Payment p
-                        WHERE p.invoice.id = i.id
-                        AND p.tenant.id = :tenantId
-                    ),
-                    0
-                )
-            ),
-            0
-        )
-        FROM Invoice i
-        WHERE i.tenant.id = :tenantId
-        AND i.invoiceStatus = :invoiceStatus
-        AND i.paymentStatus <> :paidStatus
-        """)
-    BigDecimal getPendingPayments(
-            @Param("tenantId") Long tenantId,
-            @Param("invoiceStatus") InvoiceStatus invoiceStatus,
-            @Param("paidStatus") PaymentStatus paidStatus
     );
 
 }
