@@ -12,6 +12,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 
+import com.yogii.gstsmartbill.dto.report.GstReportResponse;
+import java.math.BigDecimal;
+
 @Service
 public class ReportService {
 
@@ -25,6 +28,77 @@ public class ReportService {
         this.invoiceRepository = invoiceRepository;
         this.currentUserService = currentUserService;
     }
+
+
+    @Transactional(readOnly = true)
+    public GstReportResponse getGstReport(
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException(
+                    "Start date and end date are required"
+            );
+        }
+
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException(
+                    "Start date cannot be after end date"
+            );
+        }
+
+        Long tenantId = currentUserService.getCurrentTenantId();
+
+        InvoiceStatus status = InvoiceStatus.ISSUED;
+
+        long totalInvoices =
+                invoiceRepository.countSalesReportInvoices(
+                        tenantId, status, startDate, endDate
+                );
+
+        BigDecimal taxableAmount =
+                invoiceRepository.getSalesReportTaxableAmount(
+                        tenantId, status, startDate, endDate
+                );
+
+        BigDecimal cgst =
+                invoiceRepository.getMonthlyCgst(
+                        tenantId, status, startDate, endDate
+                );
+
+        BigDecimal sgst =
+                invoiceRepository.getMonthlySgst(
+                        tenantId, status, startDate, endDate
+                );
+
+        BigDecimal igst =
+                invoiceRepository.getMonthlyIgst(
+                        tenantId, status, startDate, endDate
+                );
+
+        BigDecimal totalGst =
+                invoiceRepository.getMonthlyTotalGst(
+                        tenantId, status, startDate, endDate
+                );
+
+        BigDecimal totalSales =
+                invoiceRepository.getSalesReportTotalSales(
+                        tenantId, status, startDate, endDate
+                );
+
+        return new GstReportResponse(
+                startDate,
+                endDate,
+                totalInvoices,
+                taxableAmount,
+                cgst,
+                sgst,
+                igst,
+                totalGst,
+                totalSales
+        );
+    }
+
 
     @Transactional(readOnly = true)
     public SalesReportResponse getSalesReport(
@@ -92,5 +166,8 @@ public class ReportService {
                 totalSales,
                 averageInvoiceValue
         );
+
+
+
     }
 }
