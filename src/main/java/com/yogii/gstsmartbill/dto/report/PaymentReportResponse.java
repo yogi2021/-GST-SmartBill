@@ -12,11 +12,37 @@ public class PaymentReportResponse {
     private long totalPayments;
 
     private BigDecimal totalCollected;
+
     private BigDecimal cashCollection;
     private BigDecimal upiCollection;
     private BigDecimal cardCollection;
     private BigDecimal bankTransferCollection;
     private BigDecimal otherCollection;
+
+    // Parameterized Constructor
+    public PaymentReportResponse(
+            LocalDate startDate,
+            LocalDate endDate,
+            long totalPayments,
+            BigDecimal totalCollected,
+            BigDecimal cashCollection,
+            BigDecimal upiCollection,
+            BigDecimal cardCollection,
+            BigDecimal bankTransferCollection,
+            BigDecimal otherCollection) {
+
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.totalPayments = totalPayments;
+        this.totalCollected = totalCollected;
+        this.cashCollection = cashCollection;
+        this.upiCollection = upiCollection;
+        this.cardCollection = cardCollection;
+        this.bankTransferCollection = bankTransferCollection;
+        this.otherCollection = otherCollection;
+    }
+
+    // Getters and Setters
 
     public LocalDate getStartDate() {
         return startDate;
