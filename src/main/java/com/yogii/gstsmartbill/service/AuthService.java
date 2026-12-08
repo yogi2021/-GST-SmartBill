@@ -14,6 +14,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 @Service
 public class AuthService {
 
@@ -37,13 +39,36 @@ public class AuthService {
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
 
+        // 1. Validate request
+        if (request == null
+                || request.getShopEmail() == null
+                || request.getUserEmail() == null
+                || request.getPassword() == null) {
+
+            throw new BadCredentialsException(
+                    "Invalid login credentials"
+            );
+        }
+
+        // 2. Normalize emails
         String shopEmail = request.getShopEmail()
-                .trim().toLowerCase();
+                .trim()
+                .toLowerCase(Locale.ROOT);
 
         String userEmail = request.getUserEmail()
-                .trim().toLowerCase();
+                .trim()
+                .toLowerCase(Locale.ROOT);
 
-        // 1. Find shop
+        if (shopEmail.isEmpty()
+                || userEmail.isEmpty()
+                || request.getPassword().isEmpty()) {
+
+            throw new BadCredentialsException(
+                    "Invalid login credentials"
+            );
+        }
+
+        // 3. Find tenant using shop email
         Tenant tenant = tenantRepository
                 .findByEmail(shopEmail)
                 .orElseThrow(() ->
@@ -52,7 +77,7 @@ public class AuthService {
                         )
                 );
 
-        // 2. Find user inside that shop
+        // 4. Find user inside the selected tenant
         User user = userRepository
                 .findByEmailAndTenant_Id(
                         userEmail,
@@ -64,7 +89,7 @@ public class AuthService {
                         )
                 );
 
-        // 3. Verify password
+        // 5. Verify password
         if (!passwordEncoder.matches(
                 request.getPassword(),
                 user.getPassword())) {
@@ -74,10 +99,10 @@ public class AuthService {
             );
         }
 
-        // 4. Generate JWT
+        // 6. Generate JWT
         String token = jwtService.generateToken(user);
 
-        // 5. Return safe response
+        // 7. Return login response
         return new LoginResponse(
                 token,
                 user.getId(),

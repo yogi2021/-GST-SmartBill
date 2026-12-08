@@ -10,15 +10,15 @@ import com.yogii.gstsmartbill.exception.ResourceNotFoundException;
 import com.yogii.gstsmartbill.repository.ProductRepository;
 import com.yogii.gstsmartbill.repository.TenantRepository;
 
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Locale;
 
 @Service
 public class ProductService {
@@ -37,16 +37,19 @@ public class ProductService {
         this.currentUserService = currentUserService;
     }
 
-    // 1. Create Product
+    // 1. CREATE PRODUCT
     @Transactional
     public ProductResponse createProduct(ProductRequest request) {
 
         Long tenantId = currentUserService.getCurrentTenantId();
 
+        String productName = normalizeRequired(request.getProductName());
         String sku = normalizeSku(request.getSku());
+        String hsnCode = normalizeHsnCode(request.getHsnCode());
 
         if (sku != null &&
                 productRepository.existsBySkuAndTenant_Id(sku, tenantId)) {
+
             throw new DuplicateResourceException("SKU already exists");
         }
 
@@ -57,9 +60,9 @@ public class ProductService {
         Product product = new Product();
 
         product.setTenant(tenant);
-        product.setProductName(request.getProductName());
+        product.setProductName(productName);
         product.setSku(sku);
-        product.setHsnCode(request.getHsnCode());
+        product.setHsnCode(hsnCode);
         product.setGstRate(request.getGstRate());
         product.setPurchasePrice(request.getPurchasePrice());
         product.setSellingPrice(request.getSellingPrice());
@@ -72,16 +75,13 @@ public class ProductService {
         return mapToResponse(savedProduct);
     }
 
-    // 2. Get All Active Products
-
-
+    // 2. GET ALL ACTIVE PRODUCTS
     @Transactional(readOnly = true)
     public Page<ProductResponse> getAllProducts(
             String search, int page, int size) {
 
         Long tenantId = currentUserService.getCurrentTenantId();
 
-        // Validate pagination values
         if (page < 0) {
             throw new IllegalArgumentException(
                     "Page number cannot be negative");
@@ -92,7 +92,6 @@ public class ProductService {
                     "Page size must be between 1 and 100");
         }
 
-        // Sorting by product name
         Pageable pageable = PageRequest.of(
                 page,
                 size,
@@ -101,7 +100,6 @@ public class ProductService {
 
         Page<Product> products;
 
-        // Search or get all products
         if (search == null || search.isBlank()) {
 
             products = productRepository
@@ -118,12 +116,10 @@ public class ProductService {
                     );
         }
 
-        // Convert Product Entity to ProductResponse
         return products.map(this::mapToResponse);
     }
 
-
-    // 3. Get Product By ID
+    // 3. GET PRODUCT BY ID
     @Transactional(readOnly = true)
     public ProductResponse getProductById(Long id) {
 
@@ -134,7 +130,7 @@ public class ProductService {
         return mapToResponse(product);
     }
 
-    // 4. Update Product
+    // 4. UPDATE PRODUCT
     @Transactional
     public ProductResponse updateProduct(
             Long id, ProductRequest request) {
@@ -143,17 +139,20 @@ public class ProductService {
 
         Product product = getProduct(id, tenantId);
 
+        String productName = normalizeRequired(request.getProductName());
         String sku = normalizeSku(request.getSku());
+        String hsnCode = normalizeHsnCode(request.getHsnCode());
 
         if (sku != null &&
                 productRepository.existsBySkuAndTenant_IdAndIdNot(
                         sku, tenantId, id)) {
+
             throw new DuplicateResourceException("SKU already exists");
         }
 
-        product.setProductName(request.getProductName());
+        product.setProductName(productName);
         product.setSku(sku);
-        product.setHsnCode(request.getHsnCode());
+        product.setHsnCode(hsnCode);
         product.setGstRate(request.getGstRate());
         product.setPurchasePrice(request.getPurchasePrice());
         product.setSellingPrice(request.getSellingPrice());
@@ -165,7 +164,7 @@ public class ProductService {
         return mapToResponse(updatedProduct);
     }
 
-    // 5. Soft Delete Product
+    // 5. SOFT DELETE PRODUCT
     @Transactional
     public void deleteProduct(Long id) {
 
@@ -178,7 +177,7 @@ public class ProductService {
         productRepository.save(product);
     }
 
-    // Helper method: Find product within current tenant
+    // 6. TENANT-SCOPED PRODUCT LOOKUP
     private Product getProduct(Long id, Long tenantId) {
 
         Product product = productRepository
@@ -193,7 +192,7 @@ public class ProductService {
         return product;
     }
 
-    // Helper method: Convert Entity to Response DTO
+    // 7. CONVERT ENTITY TO RESPONSE
     private ProductResponse mapToResponse(Product product) {
 
         ProductResponse response = new ProductResponse();
@@ -214,13 +213,38 @@ public class ProductService {
         return response;
     }
 
+    // 8. NORMALIZE REQUIRED TEXT
+    private String normalizeRequired(String value) {
+
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Product name is required");
+        }
+
+        return value.trim();
+    }
+
+    // 9. NORMALIZE SKU
     private String normalizeSku(String sku) {
+
         if (sku == null || sku.isBlank()) {
             return null;
         }
-        return sku.trim().toUpperCase();
+
+        return sku.trim().toUpperCase(Locale.ROOT);
     }
 
+    // 10. NORMALIZE HSN CODE
+    private String normalizeHsnCode(String hsnCode) {
+
+        if (hsnCode == null || hsnCode.isBlank()) {
+            return null;
+        }
+
+        return hsnCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    // 11. GET LOW STOCK PRODUCTS
     @Transactional(readOnly = true)
     public List<ProductResponse> getLowStockProducts() {
 
@@ -231,5 +255,4 @@ public class ProductService {
                 .map(this::mapToResponse)
                 .toList();
     }
-
 }

@@ -21,7 +21,7 @@ public class CustomerRequest {
     private String email;
 
     @Pattern(
-            regexp = "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$",
+            regexp = "(?i)^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$",
             message = "Enter a valid GSTIN"
     )
     private String gstin;
@@ -44,9 +44,10 @@ public class CustomerRequest {
     )
     private String pincode;
 
-    @Pattern(regexp = "^[0-9]{2}$",
-            message = "State code must contain 2 digits")
-
+    @Pattern(
+            regexp = "^[0-9]{2}$",
+            message = "State code must contain 2 digits"
+    )
     private String stateCode;
 
     public String getStateCode() {

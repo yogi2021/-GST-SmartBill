@@ -13,6 +13,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 @Service
 public class UserService {
 
@@ -33,31 +35,42 @@ public class UserService {
     @Transactional
     public User registerOwner(RegisterRequest request) {
 
-        String shopEmail = request.getShopEmail().trim().toLowerCase();
-        String ownerEmail = request.getOwnerEmail().trim().toLowerCase();
+        // 1. Normalize emails
+        String shopEmail = request.getShopEmail()
+                .trim()
+                .toLowerCase(Locale.ROOT);
 
+        String ownerEmail = request.getOwnerEmail()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        // 2. Check duplicate shop email
         if (tenantRepository.existsByEmail(shopEmail)) {
             throw new DuplicateResourceException(
                     "Shop email already registered"
             );
         }
 
+        // 3. Normalize and check GSTIN
         String gstin = request.getGstin();
 
         if (gstin != null && !gstin.isBlank()) {
-            gstin = gstin.trim().toUpperCase();
+
+            gstin = gstin.trim().toUpperCase(Locale.ROOT);
 
             if (tenantRepository.existsByGstin(gstin)) {
                 throw new DuplicateResourceException(
                         "GSTIN already registered"
                 );
             }
+
         } else {
             gstin = null;
         }
 
-        // Create Tenant
+        // 4. Create Tenant
         Tenant tenant = new Tenant();
+
         tenant.setShopName(request.getShopName().trim());
         tenant.setEmail(shopEmail);
         tenant.setGstin(gstin);
@@ -66,16 +79,21 @@ public class UserService {
 
         Tenant savedTenant = tenantRepository.save(tenant);
 
-        // Create Owner
+        // 5. Create Owner
         User owner = new User();
+
         owner.setFullName(request.getOwnerName().trim());
         owner.setEmail(ownerEmail);
+
+        // Encode password before saving
         owner.setPassword(
                 passwordEncoder.encode(request.getPassword())
         );
+
         owner.setRole(UserRole.OWNER);
         owner.setTenant(savedTenant);
 
+        // 6. Save Owner
         return userRepository.save(owner);
     }
 }

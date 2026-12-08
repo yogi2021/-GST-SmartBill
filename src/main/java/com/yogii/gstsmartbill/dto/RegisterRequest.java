@@ -9,15 +9,23 @@ import jakarta.validation.constraints.Size;
 public class RegisterRequest {
 
     // Shop Details
+
     @NotBlank(message = "Shop name is required")
+    @Size(max = 150, message = "Shop name cannot exceed 150 characters")
     private String shopName;
 
-    @Email(message = "Enter a valid shop email")
     @NotBlank(message = "Shop email is required")
+    @Email(message = "Enter a valid shop email")
     private String shopEmail;
 
+    // GSTIN is optional, but format is validated if provided
+    @Pattern(
+            regexp = "(?i)^(?:\\s*|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])$",
+            message = "Enter a valid 15-character GSTIN"
+    )
     private String gstin;
 
+    @NotBlank(message = "Phone number is required")
     @Pattern(
             regexp = "^[6-9]\\d{9}$",
             message = "Enter a valid 10-digit phone number"
@@ -25,29 +33,32 @@ public class RegisterRequest {
     private String phone;
 
     // Owner Details
+
     @NotBlank(message = "Owner name is required")
     private String ownerName;
 
-    @Email(message = "Enter a valid owner email")
     @NotBlank(message = "Owner email is required")
+    @Email(message = "Enter a valid owner email")
     private String ownerEmail;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, message = "Password must contain at least 8 characters")
+    @Size(
+            min = 8,
+            message = "Password must contain at least 8 characters"
+    )
     private String password;
 
+    // State Details
+
     @NotBlank(message = "Shop state code is required")
-    @Pattern(regexp = "^[0-9]{2}$",
-            message = "State code must contain 2 digits")
+    @Pattern(
+            regexp = "^[0-9]{2}$",
+            message = "State code must contain 2 digits"
+    )
     private String stateCode;
 
-    public String getStateCode() {
-        return stateCode;
-    }
 
-    public void setStateCode(String stateCode) {
-        this.stateCode = stateCode;
-    }
+    // Getters and Setters
 
     public String getShopName() {
         return shopName;
@@ -103,5 +114,13 @@ public class RegisterRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getStateCode() {
+        return stateCode;
+    }
+
+    public void setStateCode(String stateCode) {
+        this.stateCode = stateCode;
     }
 }

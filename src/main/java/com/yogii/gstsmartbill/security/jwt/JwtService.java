@@ -31,10 +31,11 @@ public class JwtService {
         this.jwtExpiration = jwtExpiration;
     }
 
-    // Generate JWT token
+    // Generate JWT Token
     public String generateToken(User user) {
 
         Date issuedAt = new Date();
+
         Date expiration = new Date(
                 issuedAt.getTime() + jwtExpiration
         );
@@ -60,20 +61,46 @@ public class JwtService {
                 .getPayload();
     }
 
-    // Extract user email
+    // Extract username (email) from token
     public String extractUsername(String token) {
+
         return extractAllClaims(token).getSubject();
     }
 
-    // Validate token
+    // Validate JWT token
     public boolean isTokenValid(String token, User user) {
 
         Claims claims = extractAllClaims(token);
 
         String email = claims.getSubject();
+
+        Number userIdValue = claims.get("userId", Number.class);
+
+        Number tenantIdValue = claims.get("tenantId", Number.class);
+
         Date expiration = claims.getExpiration();
 
+        if (email == null
+                || userIdValue == null
+                || tenantIdValue == null
+                || expiration == null
+                || user == null
+                || user.getId() == null
+                || user.getTenant() == null
+                || user.getTenant().getId() == null
+                || user.getEmail() == null) {
+
+            return false;
+        }
+
         return email.equals(user.getEmail())
+
+                && Long.valueOf(userIdValue.longValue())
+                .equals(user.getId())
+
+                && Long.valueOf(tenantIdValue.longValue())
+                .equals(user.getTenant().getId())
+
                 && expiration.after(new Date());
     }
 }
