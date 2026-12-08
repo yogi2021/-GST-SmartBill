@@ -2,13 +2,14 @@
 package com.yogii.gstsmartbill.controller;
 
 import com.yogii.gstsmartbill.dto.report.SalesReportResponse;
+import com.yogii.gstsmartbill.dto.report.GstReportResponse;
+import com.yogii.gstsmartbill.dto.report.PaymentReportResponse;
+
 import com.yogii.gstsmartbill.service.ReportService;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import com.yogii.gstsmartbill.dto.report.GstReportResponse;
 
 import java.time.LocalDate;
 
@@ -43,8 +44,7 @@ public class ReportController {
         return ResponseEntity.ok(response);
     }
 
-
-// GST REPORT API
+    // GST REPORT API
 
     @GetMapping("/gst")
     public ResponseEntity<GstReportResponse> getGstReport(
@@ -65,5 +65,24 @@ public class ReportController {
         return ResponseEntity.ok(response);
     }
 
+    // PAYMENT REPORT API
 
+    @GetMapping("/payments")
+    public ResponseEntity<PaymentReportResponse> getPaymentReport(
+
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate
+
+    ) {
+
+        PaymentReportResponse response =
+                reportService.getPaymentReport(startDate, endDate);
+
+        return ResponseEntity.ok(response);
+    }
 }
