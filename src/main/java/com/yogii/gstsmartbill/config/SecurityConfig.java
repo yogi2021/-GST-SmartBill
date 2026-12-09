@@ -19,9 +19,6 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -88,51 +85,57 @@ public class SecurityConfig {
         };
     }
 
-//    @Bean
-//    public PasswordEncoder passwordEncoder() {
-//        return new BCryptPasswordEncoder();
-//    }
-
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
 
         http
+                // Disable CSRF for stateless REST APIs
                 .csrf(csrf -> csrf.disable())
 
+                // Disable default login mechanisms
                 .formLogin(form -> form.disable())
-
                 .httpBasic(basic -> basic.disable())
 
+                // JWT-based stateless authentication
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         )
                 )
 
-                // Authentication and authorization error handling
+                // Custom authentication and authorization errors
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler())
                 )
 
+                // API access rules
                 .authorizeHttpRequests(auth -> auth
 
+                        // Swagger and OpenAPI documentation
+                        .requestMatchers(
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/v3/api-docs/**"
+                        ).permitAll()
+
+                        // Public authentication endpoints
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/register",
                                 "/api/auth/login"
                         ).permitAll()
 
+                        // All other endpoints require authentication
                         .anyRequest().authenticated()
                 )
 
+                // Add JWT filter before UsernamePasswordAuthenticationFilter
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
                 );
-
-
 
         return http.build();
     }
