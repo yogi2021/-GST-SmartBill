@@ -1,8 +1,33 @@
+
+# Help and build files
 HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.local
+application-local.properties
+application-prod.properties
+application-production.properties
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Logs
+*.log
+logs/
+
+# ZIP and archives
+*.zip
 
 ### STS ###
 .apt_generated
@@ -31,3 +56,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
